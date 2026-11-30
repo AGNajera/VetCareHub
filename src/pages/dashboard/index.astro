@@ -34,6 +34,8 @@ const [{ rows }, { rows: proximas }] = await Promise.all([
     citas_hoy: number;
     productos: number;
     agotandose: number;
+    lotes_activos: number;
+    lotes_cuarentena: number;
   }>(
     `select (select count(*)::int from "user" where role <> 'cliente' and not coalesce(banned, false)) as personal,
             (select count(*)::int from "user" where role <> 'cliente' and coalesce(banned, false)) as personal_baja,
@@ -45,6 +47,8 @@ const [{ rows }, { rows: proximas }] = await Promise.all([
             (select count(*)::int from citas
              where estado in ('pendiente', 'confirmada')
                and fecha = (now() at time zone 'America/Mexico_City')::date) as citas_hoy,
+            (select count(*)::int from lotes where estado = 'activo' and cantidad_disponible > 0) as lotes_activos,
+            (select count(*)::int from lotes where estado = 'cuarentena') as lotes_cuarentena,
             count(*)::int as productos,
             count(*) filter (where cantidad <= stock_minimo)::int as agotandose
      from inventario
@@ -62,7 +66,18 @@ const [{ rows }, { rows: proximas }] = await Promise.all([
      limit 5`,
   ),
 ]);
-const { personal, personal_baja, clientes, mascotas, citas, citas_hoy, productos, agotandose } = rows[0];
+const {
+  personal,
+  personal_baja,
+  clientes,
+  mascotas,
+  citas,
+  citas_hoy,
+  productos,
+  agotandose,
+  lotes_activos,
+  lotes_cuarentena,
+} = rows[0];
 
 const tarjetas: { titulo: string; valor: string; nota: string; icono: NombreIcono; href?: string }[] = [
   {
@@ -85,6 +100,15 @@ const tarjetas: { titulo: string; valor: string; nota: string; icono: NombreIcon
     nota: agotandose ? `${agotandose} por agotarse` : "Todo con existencias",
     icono: "inventario",
     href: "/dashboard/inventario",
+  },
+  {
+    titulo: "Control de lotes",
+    valor: numero.format(lotes_activos),
+    nota: lotes_cuarentena
+      ? `${lotes_cuarentena} en cuarentena`
+      : "Rastreo de entregas y clientes",
+    icono: "lotes",
+    href: "/dashboard/lotes",
   },
   {
     titulo: "Empleados",

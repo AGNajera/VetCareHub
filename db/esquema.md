@@ -11,6 +11,14 @@ Se renderiza directamente en GitHub y en la vista previa de Markdown de VS Code.
 ```mermaid
 erDiagram
     proveedores ||--o{ inventario : "provee (on delete set null)"
+    proveedores ||--o{ lotes : "entrega (on delete restrict)"
+    inventario ||--o{ lotes : "agrupa (on delete restrict)"
+    user ||--o{ lotes : "recibe (empleado)"
+    lotes ||--o{ movimientos_lotes : "registra (on delete restrict)"
+    citas ||--o{ movimientos_lotes : "aplica en servicio"
+    mascotas ||--o{ movimientos_lotes : "paciente"
+    user ||--o{ movimientos_lotes : "cliente / empleado responsable"
+    user ||--o{ auditoria_lotes : "audita"
     user ||--o{ mascotas : "tiene (on delete cascade)"
     mascotas ||--o{ citas : "agenda (on delete cascade)"
     user ||--o{ session : "mantiene"
@@ -73,6 +81,54 @@ erDiagram
         timestamptz actualizado_en "not null"
     }
 
+    lotes {
+        uuid id PK "gen_random_uuid()"
+        uuid producto_id FK "not null -> inventario.id"
+        uuid proveedor_id FK "not null -> proveedores.id"
+        text codigo_lote "not null"
+        text folio_entrega "not null, factura o remision"
+        date fecha_recepcion "not null"
+        date fecha_caducidad
+        integer cantidad_inicial "not null, > 0"
+        integer cantidad_disponible "not null, >= 0"
+        text estado "activo, agotado, cuarentena o anulado"
+        text recibido_por_id FK "not null -> user.id"
+        text notas
+        text anulado_por_id FK "nullable -> user.id"
+        text motivo_anulacion
+        timestamptz anulado_en
+        timestamptz creado_en "not null"
+        timestamptz actualizado_en "not null"
+    }
+
+    movimientos_lotes {
+        uuid id PK "gen_random_uuid()"
+        uuid lote_id FK "not null -> lotes.id"
+        text tipo "entrada, dispensacion, merma, ajuste, correccion o anulacion"
+        integer cantidad "not null, <> 0"
+        integer saldo_lote "not null, >= 0"
+        uuid cita_id FK "nullable -> citas.id"
+        uuid mascota_id FK "nullable -> mascotas.id"
+        text cliente_id FK "nullable -> user.id"
+        text empleado_id FK "not null -> user.id"
+        text estado "vigente, corregido o anulado"
+        uuid movimiento_origen_id FK "nullable -> movimientos_lotes.id"
+        text motivo "not null"
+        timestamptz creado_en "not null"
+    }
+
+    auditoria_lotes {
+        uuid id PK "gen_random_uuid()"
+        text entidad "lote o movimiento"
+        uuid entidad_id "not null"
+        text accion "crear, editar, cuarentena, reactivar, corregir o anular"
+        text empleado_id FK "not null -> user.id"
+        text motivo "not null"
+        jsonb datos_anteriores
+        jsonb datos_nuevos
+        timestamptz creado_en "not null"
+    }
+
     migraciones {
         text nombre PK "Archivo SQL en db/migraciones"
         timestamptz aplicada_en "not null"
@@ -84,7 +140,7 @@ erDiagram
         text email UK "not null"
         boolean emailVerified "not null"
         text image
-        text role "gerencia, jefatura, personal o cliente"
+        text role "admin o cliente"
         text puesto "Puesto del organigrama"
         text telefono "Solo clientes"
         timestamptz terminos_aceptados_en "Primera aceptacion del cliente"

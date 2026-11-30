@@ -36,6 +36,7 @@ const secciones: { href: string; texto: string; icono: NombreIcono }[] = cliente
       { href: "/cliente/citas", texto: "Mis citas", icono: "citas" },
       { href: "/cliente/mascotas", texto: "Mis mascotas", icono: "mascotas" },
       { href: "/cliente/historial", texto: "Historial y carnet", icono: "carnet" },
+      { href: "/cliente/insumos", texto: "Insumos aplicados", icono: "escudo" },
     ]
   : [
       { href: "/dashboard", texto: "Inicio", icono: "inicio" },
@@ -45,6 +46,7 @@ const secciones: { href: string; texto: string; icono: NombreIcono }[] = cliente
       { href: "/dashboard/historial", texto: "Historial y carnet", icono: "carnet" },
       { href: "/dashboard/empleados", texto: "Empleados", icono: "usuarios" },
       { href: "/dashboard/inventario", texto: "Inventario", icono: "inventario" },
+      { href: "/dashboard/lotes", texto: "Control de lotes", icono: "lotes" },
       { href: "/dashboard/proveedores", texto: "Proveedores", icono: "proveedores" },
     ];
 
@@ -656,7 +658,8 @@ const iniciales = user.name
     }
 
     :global(input:not([type="checkbox"])),
-    :global(select) {
+    :global(select),
+    :global(textarea) {
       width: 100%;
       padding: 11px 14px;
       border: var(--border);

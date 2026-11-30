@@ -191,7 +191,7 @@ const turnstileSiteKey =
       : fallo.status === 429
         ? "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
         : fallo.code === "BANNED_USER" || fallo.status === 403
-          ? "Esta cuenta está dada de baja. Consulta a la gerencia."
+          ? "Esta cuenta está dada de baja. Consulta a un administrador."
           : "El correo o la contraseña no son correctos.";
     marcarInvalidos(!esFalloCaptcha && fallo.status !== 429);
     canela?.classList.remove("esperando");

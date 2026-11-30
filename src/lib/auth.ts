@@ -54,7 +54,7 @@ export const auth = betterAuth({
   },
 
   plugins: [
-    admin({ ac, roles, defaultRole: "personal", adminRoles: ["gerencia"] }),
+    admin({ ac, roles, defaultRole: "admin", adminRoles: ["admin"] }),
     // Cloudflare Turnstile en el inicio de sesión para frenar bots antes de revisar
     // credenciales. La clave secreta viene de TURNSTILE_SECRET_KEY
     captcha({
