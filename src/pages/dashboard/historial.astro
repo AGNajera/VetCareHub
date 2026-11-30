@@ -76,27 +76,29 @@ const clientesConPuntos = filasClientes.map((c) => {
 <Sistema titulo="Historial y carnet">
   {
     puedeVer && clientesConPuntos.length > 0 && (
-      <>
-        <label slot="acciones" class="buscador campo">
-          <span class="visualmente-oculto">Buscar carnet de cliente</span>
-          <Icono nombre="buscar" />
-          <input
-            id="buscar"
-            type="search"
-            placeholder="Buscar cliente, correo o mascota…"
-            autocomplete="off"
-          />
-        </label>
-        <label slot="acciones" class="filtro-nivel campo">
-          <span class="visualmente-oculto">Filtrar por nivel</span>
-          <select id="filtro-nivel">
-            <option value="todos">Todos los niveles</option>
-            {nivelesCarnet.map((n) => (
-              <option value={n.clave}>{n.nombre}</option>
-            ))}
-          </select>
-        </label>
-      </>
+      <label slot="acciones" class="buscador campo">
+        <span class="visualmente-oculto">Buscar carnet de cliente</span>
+        <Icono nombre="buscar" />
+        <input
+          id="buscar"
+          type="search"
+          placeholder="Buscar cliente, correo o mascota…"
+          autocomplete="off"
+        />
+      </label>
+    )
+  }
+  {
+    puedeVer && clientesConPuntos.length > 0 && (
+      <label slot="acciones" class="filtro-nivel campo">
+        <span class="visualmente-oculto">Filtrar por nivel</span>
+        <select id="filtro-nivel">
+          <option value="todos">Todos los niveles</option>
+          {nivelesCarnet.map((n) => (
+            <option value={n.clave}>{n.nombre}</option>
+          ))}
+        </select>
+      </label>
     )
   }
 
@@ -535,6 +537,7 @@ const clientesConPuntos = filasClientes.map((c) => {
 
 <style>
   .filtro-nivel {
+    flex: 0 1 210px;
     min-width: 190px;
   }
 
@@ -594,7 +597,7 @@ const clientesConPuntos = filasClientes.map((c) => {
     font-variant-numeric: tabular-nums;
   }
 
-  .nivel-oro {
+  .etiqueta.nivel-oro {
     background-color: var(--color-primary);
     color: var(--color-white);
   }
