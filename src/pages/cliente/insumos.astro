@@ -1,0 +1,418 @@
+---
+import Sistema from "../../layouts/Sistema.astro";
+import Icono from "../../components/sistema/Icono.astro";
+import { pool } from "../../lib/db";
+import { especies, servicios } from "../../lib/citas";
+import { consultarOrigenPorCliente, estadosLote, estadosMovimiento } from "../../lib/lotes";
+import { fecha, normalizar, numero } from "../../lib/formato";
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const mascotaInicial = Astro.url.searchParams.get("mascota")?.trim() || "todas";
+
+const [{ registros }, { rows: mascotas }] = await Promise.all([
+  consultarOrigenPorCliente(user.id),
+  pool.query<{ id: string; nombre: string; especie: keyof typeof especies }>(
+    `select id, nombre, especie from mascotas where cliente_id = $1 order by nombre`,
+    [user.id],
+  ),
+]);
+
+const mascotasValidas = new Set(mascotas.map((m) => m.id));
+const filtroInicial = mascotasValidas.has(mascotaInicial) ? mascotaInicial : "todas";
+
+const lotesEnAlerta = registros.filter(
+  (r) => r.estado === "vigente" && r.lote_estado === "cuarentena",
+);
+
+const formatoFechaIso = (iso: string | null) =>
+  iso ? fecha.format(new Date(`${iso}T00:00:00Z`)) : "Sin caducidad";
+---
+
+<Sistema titulo="Insumos aplicados">
+  {
+    registros.length > 0 && (
+      <label slot="acciones" class="buscador campo">
+        <span class="visualmente-oculto">Buscar insumo o lote</span>
+        <Icono nombre="buscar" />
+        <input
+          id="buscar-insumos"
+          type="search"
+          placeholder="Buscar producto, lote, proveedor o mascota…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
+    )
+  }
+
+  <p class="intro-pagina">
+    Respaldo de las vacunas, medicamentos e insumos utilizados en tus citas: lote, proveedor de origen
+    y profesional responsable.
+  </p>
+
+  {
+    lotesEnAlerta.length > 0 && (
+      <aside class="aviso-cuarentena" role="status">
+        <Icono nombre="alerta" />
+        <p>
+          <strong>Aviso preventivo:</strong> uno de los lotes aplicados anteriormente está en revisión
+          por la clínica. Si tienes dudas, comunícate con recepción indicando el código de lote.
+        </p>
+      </aside>
+    )
+  }
+
+  {
+    registros.length === 0 ? (
+      <p class="vacio">
+        Todavía no tienes productos o insumos registrados en tus servicios. Cuando en una cita se
+        aplique una vacuna o medicamento, su respaldo aparecerá aquí.
+      </p>
+    ) : (
+      <>
+        {mascotas.length > 1 && (
+          <div class="filtros-mascota" role="group" aria-label="Filtrar por mascota">
+            <button
+              type="button"
+              class="filtro-chip accion-tactil"
+              data-filtro-mascota="todas"
+              aria-pressed={filtroInicial === "todas" ? "true" : "false"}
+            >
+              Todas ({numero.format(registros.length)})
+            </button>
+            {mascotas.map((m) => {
+              const total = registros.filter((r) => r.mascota_id === m.id).length;
+              return (
+                <button
+                  type="button"
+                  class="filtro-chip accion-tactil"
+                  data-filtro-mascota={m.id}
+                  aria-pressed={filtroInicial === m.id ? "true" : "false"}
+                >
+                  {m.nombre} ({numero.format(total)})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div class="lista-respaldos" id="lista-respaldos" data-filtro-inicial={filtroInicial}>
+          {registros.map((r) => (
+            <article
+              class:list={[
+                "tarjeta-insumo",
+                {
+                  inactivo: r.estado !== "vigente",
+                  cuarentena: r.estado === "vigente" && r.lote_estado === "cuarentena",
+                },
+              ]}
+              hidden={filtroInicial !== "todas" && r.mascota_id !== filtroInicial}
+              data-mascota-id={r.mascota_id}
+              data-buscar={normalizar(
+                [
+                  r.producto,
+                  r.categoria,
+                  r.codigo_lote,
+                  r.folio_entrega,
+                  r.proveedor,
+                  r.mascota,
+                  servicios[r.cita_servicio],
+                  r.aplicado_por,
+                  r.recibido_por,
+                  r.motivo,
+                ].join(" "),
+              )}
+            >
+              <header class="insumo-cabecera">
+                <div>
+                  <h2>{r.producto}</h2>
+                  <p class="insumo-sub tabular">
+                    {r.mascota} ({especies[r.especie]}) — {servicios[r.cita_servicio]} el{" "}
+                    {formatoFechaIso(r.cita_fecha)}, {r.cita_hora}&nbsp;h
+                  </p>
+                </div>
+                <div class="insumo-badges">
+                  <span class="cantidad-pildora tabular">
+                    {numero.format(r.cantidad)} {r.unidad}
+                  </span>
+                  <span
+                    class:list={[
+                      "etiqueta",
+                      {
+                        alerta: r.estado === "corregido" || r.lote_estado === "cuarentena",
+                        inactiva: r.estado === "anulado",
+                      },
+                    ]}
+                  >
+                    {r.estado === "vigente"
+                      ? r.lote_estado === "cuarentena"
+                        ? estadosLote[r.lote_estado]
+                        : "Aplicado"
+                      : estadosMovimiento[r.estado]}
+                  </span>
+                </div>
+              </header>
+
+              <dl class="datos-insumo">
+                <div>
+                  <dt>Lote y caducidad</dt>
+                  <dd>
+                    <strong class="codigo" translate="no">{r.codigo_lote}</strong>
+                    <span class="secundario tabular">Caduca: {formatoFechaIso(r.fecha_caducidad)}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Proveedor y entrega</dt>
+                  <dd>
+                    <strong>{r.proveedor}</strong>
+                    <span class="secundario tabular">
+                      Entrega <span translate="no">{r.folio_entrega}</span> ({formatoFechaIso(r.fecha_recepcion)})
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Responsable</dt>
+                  <dd>
+                    <strong>{r.aplicado_por}</strong>
+                    <span class="secundario">Recibió lote: {r.recibido_por}</span>
+                  </dd>
+                </div>
+              </dl>
+
+              {r.motivo && (
+                <p class="motivo-linea">
+                  <strong>Indicación:</strong> {r.motivo}
+                </p>
+              )}
+            </article>
+          ))}
+        </div>
+
+        <p class="vacio sin-resultados" aria-live="polite" hidden>
+          Ningún registro coincide con tu búsqueda.
+        </p>
+      </>
+    )
+  }
+</Sistema>
+
+<script>
+  import { normalizar } from "../../lib/formato";
+
+  const buscador = document.querySelector<HTMLInputElement>("#buscar-insumos");
+  const lista = document.querySelector<HTMLElement>("#lista-respaldos");
+  const chips = document.querySelectorAll<HTMLButtonElement>("[data-filtro-mascota]");
+  const tarjetas = document.querySelectorAll<HTMLElement>(".tarjeta-insumo");
+  const sinResultados = document.querySelector<HTMLElement>(".sin-resultados");
+  const aviso = document.querySelector<HTMLElement>("#aviso");
+
+  let mascotaActiva = lista?.dataset.filtroInicial || "todas";
+
+  const aplicarFiltros = (anunciar = false) => {
+    const texto = normalizar((buscador?.value ?? "").trim());
+    let visibles = 0;
+    tarjetas.forEach((t) => {
+      const okMascota = mascotaActiva === "todas" || t.dataset.mascotaId === mascotaActiva;
+      const okTexto = !texto || (t.dataset.buscar?.includes(texto) ?? true);
+      const mostrar = okMascota && okTexto;
+      t.hidden = !mostrar;
+      if (mostrar) visibles++;
+    });
+    if (sinResultados) sinResultados.hidden = visibles > 0 || tarjetas.length === 0;
+    if (anunciar && aviso) {
+      aviso.textContent =
+        visibles === 0
+          ? "Sin registros para este filtro"
+          : `${visibles} ${visibles === 1 ? "registro visible" : "registros visibles"}`;
+    }
+  };
+
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      mascotaActiva = chip.dataset.filtroMascota ?? "todas";
+      chips.forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+      const url = new URL(location.href);
+      if (mascotaActiva === "todas") url.searchParams.delete("mascota");
+      else url.searchParams.set("mascota", mascotaActiva);
+      history.replaceState(null, "", url.pathname + url.search);
+      aplicarFiltros(true);
+    });
+  });
+
+  buscador?.addEventListener("input", () => aplicarFiltros(false));
+</script>
+
+<style>
+  .accion-tactil {
+    touch-action: manipulation;
+  }
+
+  .intro-pagina {
+    margin: -10px 0 22px;
+    max-width: 66ch;
+    color: color-mix(in oklch, var(--color-primary) 78%, white);
+    line-height: 1.5;
+  }
+
+  .aviso-cuarentena {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    border: 2px solid #8a3b0c;
+    border-radius: 12px;
+    background-color: #fde8d7;
+    color: #8a3b0c;
+
+    p {
+      margin: 0;
+      max-width: 68ch;
+      line-height: 1.45;
+    }
+  }
+
+  .filtros-mascota {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .filtro-chip {
+    padding: 8px 14px;
+    border: var(--border);
+    border-radius: 10px;
+    background-color: var(--color-white);
+    color: var(--color-primary);
+    font-family: var(--font-bold);
+    font-size: 0.92rem;
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--color-mint);
+    }
+
+    &[aria-pressed="true"] {
+      background-color: var(--color-primary);
+      color: var(--color-white);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  .lista-respaldos {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .tarjeta-insumo {
+    padding: 18px 20px;
+    border: var(--border);
+    border-radius: 14px;
+    background-color: var(--color-white);
+
+    &.inactivo {
+      opacity: 0.72;
+    }
+
+    &.cuarentena {
+      border-color: #8a3b0c;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .insumo-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px 18px;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid color-mix(in oklch, var(--color-primary) 14%, transparent);
+
+    h2 {
+      margin: 0;
+      font-family: var(--font-bold);
+      font-size: 1.18rem;
+      text-wrap: balance;
+    }
+  }
+
+  .insumo-sub {
+    margin: 4px 0 0;
+    color: var(--color-accent-texto);
+    font-size: 0.94rem;
+  }
+
+  .insumo-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .cantidad-pildora {
+    font-family: var(--font-bold);
+    font-size: 0.95rem;
+  }
+
+  .datos-insumo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px 20px;
+    margin: 0;
+
+    div {
+      min-width: 0;
+    }
+
+    dt {
+      font-size: 0.85rem;
+      font-family: var(--font-bold);
+      color: var(--color-accent-texto);
+      margin-bottom: 3px;
+    }
+
+    dd {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      line-height: 1.4;
+      overflow-wrap: break-word;
+    }
+  }
+
+  .motivo-linea {
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px dashed color-mix(in oklch, var(--color-primary) 18%, transparent);
+    font-size: 0.94rem;
+    line-height: 1.45;
+  }
+
+  .codigo {
+    font-family: var(--font-bold);
+    letter-spacing: 0.02em;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(.etiqueta.inactiva) {
+    background-color: #fee4e2;
+    color: #b42318;
+  }
+</style>

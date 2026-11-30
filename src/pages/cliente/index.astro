@@ -34,7 +34,7 @@ type Cita = {
   estado: Estado;
 };
 
-const [{ rows: mascotas }, { rows: proximas }, { rows: completadas }] = await Promise.all([
+const [{ rows: mascotas }, { rows: proximas }, { rows: completadas }, { rows: insumos }] = await Promise.all([
   pool.query<Mascota>("select nombre from mascotas where cliente_id = $1 order by nombre", [user.id]),
   pool.query<Cita>(
     `select c.id, m.nombre as mascota, to_char(c.fecha, 'YYYY-MM-DD') as fecha,
@@ -54,7 +54,15 @@ const [{ rows: mascotas }, { rows: proximas }, { rows: completadas }] = await Pr
      where m.cliente_id = $1 and c.estado = 'completada'`,
     [user.id],
   ),
+  pool.query<{ total: number }>(
+    `select count(*)::int as total
+     from movimientos_lotes
+     where cliente_id = $1 and tipo = 'dispensacion' and estado = 'vigente'`,
+    [user.id],
+  ),
 ]);
+
+const totalInsumos = insumos[0]?.total ?? 0;
 
 const primera = proximas[0];
 const resumenPuntos = calcularPuntosVisitas(
@@ -89,6 +97,15 @@ const tarjetas: { titulo: string; valor: string; nota: string; icono: NombreIcon
       : `${nivel.nombre} · Vigencia ${MESES_CADUCIDAD_PUNTOS} meses`,
     icono: "carnet",
     href: "/cliente/historial",
+  },
+  {
+    titulo: "Insumos aplicados",
+    valor: numero.format(totalInsumos),
+    nota: totalInsumos
+      ? "Lote, proveedor y responsable"
+      : "Respaldo de productos en tus citas",
+    icono: "escudo",
+    href: "/cliente/insumos",
   },
 ];
 ---

@@ -83,6 +83,75 @@ Table citas {
   }
 }
 
+Table lotes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  producto_id uuid [not null, ref: > inventario.id]
+  proveedor_id uuid [not null, ref: > proveedores.id]
+  codigo_lote text [not null]
+  folio_entrega text [not null]
+  fecha_recepcion date [not null, default: `current_date`]
+  fecha_caducidad date
+  cantidad_inicial integer [not null]
+  cantidad_disponible integer [not null]
+  estado text [not null, default: 'activo', note: 'activo, agotado, cuarentena o anulado']
+  recibido_por_id text [not null, ref: > user.id]
+  notas text
+  anulado_por_id text [ref: > user.id]
+  motivo_anulacion text
+  anulado_en timestamptz
+  creado_en timestamptz [not null, default: `now()`]
+  actualizado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    producto_id [name: 'lotes_producto_caducidad_idx']
+    proveedor_id [name: 'lotes_proveedor_idx']
+    recibido_por_id [name: 'lotes_recibido_por_idx']
+  }
+
+  Note: 'Inmutable ante DELETE por trigger; las bajas se anulan con motivo'
+}
+
+Table movimientos_lotes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  lote_id uuid [not null, ref: > lotes.id]
+  tipo text [not null, note: 'entrada, dispensacion, merma, ajuste, correccion o anulacion']
+  cantidad integer [not null]
+  saldo_lote integer [not null]
+  cita_id uuid [ref: > citas.id]
+  mascota_id uuid [ref: > mascotas.id]
+  cliente_id text [ref: > user.id]
+  empleado_id text [not null, ref: > user.id]
+  estado text [not null, default: 'vigente', note: 'vigente, corregido o anulado']
+  movimiento_origen_id uuid [ref: > movimientos_lotes.id]
+  motivo text [not null]
+  creado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (lote_id, creado_en) [name: 'movimientos_lotes_lote_idx']
+    (cliente_id, creado_en) [name: 'movimientos_lotes_cliente_idx']
+    cita_id [name: 'movimientos_lotes_cita_idx']
+    empleado_id [name: 'movimientos_lotes_empleado_idx']
+  }
+
+  Note: 'Inmutable ante DELETE por trigger; toda corrección o anulación deja rastro y motivo'
+}
+
+Table auditoria_lotes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  entidad text [not null, note: 'lote o movimiento']
+  entidad_id uuid [not null]
+  accion text [not null, note: 'crear, editar, cuarentena, reactivar, corregir o anular']
+  empleado_id text [not null, ref: > user.id]
+  motivo text [not null]
+  datos_anteriores jsonb
+  datos_nuevos jsonb
+  creado_en timestamptz [not null, default: `now()`]
+
+  indexes {
+    (entidad, entidad_id, creado_en) [name: 'auditoria_lotes_entidad_idx']
+  }
+}
+
 Table migraciones {
   nombre text [pk, note: 'Archivo de db/migraciones']
   aplicada_en timestamptz [not null, default: `now()`]
@@ -98,7 +167,7 @@ Table user {
   email text [not null, unique]
   emailVerified boolean [not null]
   image text
-  role text [note: 'gerencia, jefatura, personal o cliente (src/lib/permisos.ts)']
+  role text [note: 'admin o cliente (src/lib/permisos.ts)']
   puesto text [note: 'Puesto del organigrama (src/data/equipo.ts)']
   telefono text [note: 'Solo los clientes']
   terminos_aceptados_en timestamptz [note: 'Cuando el cliente aceptó los términos al entrar por primera vez']
@@ -168,6 +237,9 @@ Table rateLimit {
 TableGroup sistema {
   proveedores
   inventario
+  lotes
+  movimientos_lotes
+  auditoria_lotes
   mascotas
   citas
   migraciones

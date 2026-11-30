@@ -1,8 +1,8 @@
 // Personal de la clínica. Lo usan el organigrama de /nosotros y el script que crea las
 // cuentas del sistema, así que no importa nada de Astro (las fotos van en Organigrama.astro)
 
-// Los tres niveles del organigrama. Cada uno tiene sus permisos en src/lib/permisos.ts
-export type Rol = "gerencia" | "jefatura" | "personal";
+// Todos los integrantes del equipo entran como admin; su puesto identifica su función clínica
+export type Rol = "admin";
 
 export type Persona = {
   nombre: string;
@@ -18,21 +18,21 @@ export const direccion: Persona = {
   nombre: "Ángel Emiliano García Nájera",
   puesto: "Gerencia general",
   usuario: "garcia.angel",
-  rol: "gerencia",
+  rol: "admin",
 };
 
 const jefe = (nombre: string, puesto: string, usuario: string): Persona => ({
   nombre,
   puesto,
   usuario,
-  rol: "jefatura",
+  rol: "admin",
 });
 
 const miembro = (nombre: string, puesto: string, usuario: string): Persona => ({
   nombre,
   puesto,
   usuario,
-  rol: "personal",
+  rol: "admin",
 });
 
 // El orden importa para el acomodo del organigrama: las dos primeras áreas cuelgan del

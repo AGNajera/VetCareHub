@@ -5,7 +5,6 @@ import { pool } from "../../lib/db";
 import {
   acciones,
   nombreRol,
-  rolesPersonal,
   type RolPersonal,
 } from "../../lib/permisos";
 import { equipo } from "../../data/equipo";
@@ -33,7 +32,7 @@ type Empleado = {
   alta: Date;
 };
 
-// Primero los empleados activos ordenados por jerarquía del organigrama y nombre;
+// Primero los empleados activos ordenados por nombre;
 // al final quienes tienen estatus de baja (no se eliminan de la base de datos)
 const empleados = puedeVer
   ? (
@@ -43,11 +42,6 @@ const empleados = puedeVer
          from "user" u
          where u.role <> 'cliente'
          order by coalesce(u.banned, false) asc,
-                  case u.role
-                    when 'gerencia' then 1
-                    when 'jefatura' then 2
-                    else 3
-                  end,
                   u.name`,
       )
     ).rows
@@ -160,8 +154,8 @@ const inicialesDe = (nombre: string) =>
                     </td>
                     <td>{e.puesto ?? "—"}</td>
                     <td>
-                      <span class:list={["etiqueta", { "rol-gerencia": e.rol === "gerencia" }]}>
-                        {nombreRol[e.rol] ?? e.rol}
+                      <span class="etiqueta rol-admin">
+                        {nombreRol[e.rol] ?? "Admin"}
                       </span>
                     </td>
                     <td>
@@ -274,7 +268,7 @@ const inicialesDe = (nombre: string) =>
                 required
               />
             </div>
-            <div class="campo">
+            <div class="campo ancho">
               <label for="e-puesto">Puesto</label>
               <input
                 id="e-puesto"
@@ -289,14 +283,6 @@ const inicialesDe = (nombre: string) =>
                   <option value={puesto} />
                 ))}
               </datalist>
-            </div>
-            <div class="campo">
-              <label for="e-rol">Nivel en el sistema</label>
-              <select id="e-rol" name="rol" required>
-                {rolesPersonal.map((clave) => (
-                  <option value={clave}>{nombreRol[clave]}</option>
-                ))}
-              </select>
             </div>
             <div class="campo">
               <label for="e-correo">Correo institucional</label>
@@ -322,7 +308,7 @@ const inicialesDe = (nombre: string) =>
             </div>
             <p class="ayuda ancho" data-ayuda-nuevo>
               Al guardar se generará una contraseña temporal para que el empleado entre al
-              panel interno de la clínica según los permisos de su nivel.
+              panel administrativo de la clínica.
             </p>
           </div>
           <p class="error-form" role="alert" />
@@ -460,7 +446,7 @@ const inicialesDe = (nombre: string) =>
 
   const abrir = (datos?: Record<string, unknown>) => {
     if (!dialogo || !form || !titulo || !guardar || !ayudaNuevo) return;
-    llenarFormulario(form, datos ?? { rol: "personal" });
+    llenarFormulario(form, datos ?? {});
     titulo.textContent = datos ? `Editar ${datos.nombre}` : "Nuevo empleado";
     guardar.textContent = datos ? "Guardar cambios" : "Registrar empleado";
     ayudaNuevo.hidden = Boolean(datos);
@@ -565,7 +551,7 @@ const inicialesDe = (nombre: string) =>
     font-family: var(--font-bold);
   }
 
-  .rol-gerencia {
+  .rol-admin {
     background-color: var(--color-primary);
     color: var(--color-white);
   }
