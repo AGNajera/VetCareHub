@@ -554,16 +554,6 @@ const formatoFechaHora = (fechaHora: string) => {
                 autocomplete="off"
               />
             </label>
-            <label class="campo filtro-select">
-              <span class="visualmente-oculto">Filtrar tipo de movimiento</span>
-              <select id="filtro-tipo-mov">
-                <option value="todos">Todos los movimientos</option>
-                <option value="dispensacion">Usos en citas</option>
-                <option value="entrada">Entradas de proveedor</option>
-                <option value="merma-ajuste">Mermas y ajustes</option>
-                <option value="corregido-anulado">Corregidos y anulados</option>
-              </select>
-            </label>
             {puedeCrear && lotesAjustables.length > 0 && (
               <button type="button" class="boton accion-tactil" data-abrir="dialogo-ajuste">
                 Registrar merma o ajuste
@@ -614,8 +604,6 @@ const formatoFechaHora = (fechaHora: string) => {
                             cantidad: Math.abs(mv.cantidad),
                             empleado_id: mv.empleado_id,
                           })}
-                          data-tipo={mv.tipo}
-                          data-estado={mv.estado}
                           data-buscar={normalizar(
                             [
                               mv.codigo_lote,
@@ -1307,27 +1295,15 @@ const formatoFechaHora = (fechaHora: string) => {
   );
 
   const buscarMovs = document.querySelector<HTMLInputElement>("#buscar-movs");
-  const filtroTipoMov = document.querySelector<HTMLSelectElement>("#filtro-tipo-mov");
   const tablaMovs = document.querySelector<HTMLTableElement>("#tabla-movs");
   const sinMovs = document.querySelector<HTMLElement>(".sin-resultados-movs");
 
   const filtrarMovimientos = () => {
     if (!tablaMovs) return;
     const texto = normalizar((buscarMovs?.value ?? "").trim());
-    const filtro = filtroTipoMov?.value ?? "todos";
     let visibles = 0;
     for (const fila of tablaMovs.querySelectorAll<HTMLTableRowElement>("tbody tr")) {
-      const tipo = fila.dataset.tipo ?? "";
-      const estado = fila.dataset.estado ?? "";
-      const coincideTexto = !texto || (fila.dataset.buscar?.includes(texto) ?? true);
-      const coincideTipo =
-        filtro === "todos" ||
-        (filtro === "dispensacion" && tipo === "dispensacion") ||
-        (filtro === "entrada" && tipo === "entrada") ||
-        (filtro === "merma-ajuste" && (tipo === "merma" || tipo === "ajuste")) ||
-        (filtro === "corregido-anulado" &&
-          (estado !== "vigente" || tipo === "correccion" || tipo === "anulacion"));
-      const mostrar = coincideTexto && coincideTipo;
+      const mostrar = !texto || (fila.dataset.buscar?.includes(texto) ?? true);
       fila.hidden = !mostrar;
       if (mostrar) visibles++;
     }
@@ -1337,7 +1313,6 @@ const formatoFechaHora = (fechaHora: string) => {
     }
   };
   buscarMovs?.addEventListener("input", filtrarMovimientos);
-  filtroTipoMov?.addEventListener("change", filtrarMovimientos);
 
   // RASTREO RÁPIDO (una sola área de resultados clara debajo de ambas consultas)
   const formRastreoLote = document.querySelector<HTMLFormElement>("#form-rastreo-lote");
@@ -1883,10 +1858,6 @@ const formatoFechaHora = (fechaHora: string) => {
   .texto-alerta {
     color: #8a3b0c;
     font-family: var(--font-bold);
-  }
-
-  .filtro-select {
-    flex: 0 1 220px;
   }
 
   .nota-historial {
